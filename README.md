@@ -50,10 +50,17 @@ Always start it with that icon, which runs `su-start.exe`. If an SU update reset
 
 - **"This CrossOver version is not supported"** or another error from "Settlers United on macOS": CrossOver does not look the way `su-start.exe` expects, usually after an update. It then starts nothing, because Settlers III could not run. Use CrossOver 26.3, or look for a newer version of this project.
 - **The launcher window has a fixed size** (1920x1080, or smaller to fit your screen). Resizing it crashes WebView2 because of a [CrossOver Wine bug](https://github.com/frankea/winecx-gptk/pull/8). To change the size, edit `WIDTH` and `HEIGHT` in `su-start.c` and rebuild.
-- **Legacy Engine resolution:** on a MacBook display, do not pick the full 3024x1964. CrossOver works with 1512x982, so the window becomes larger than the screen.
-- **Legacy Engine scrolling:** moving the mouse to the bottom edge did not scroll the map. Cause unknown.
+- **Legacy Engine, picture cut off:** the engine keeps its "In-Game Resolution" even if your screen is smaller. Set it to at most your screen's size, and change it when you switch screens. On a MacBook's own display that is the size CrossOver works with, for example 1512x982, not the full 3024x1964. If the picture is too tall, its bottom edge is off the screen, which probably also stops scrolling there.
+- **Legacy Engine, zoom breaks the picture:** after zooming, the map is no longer redrawn and selection boxes leave white rectangles. Turn off **Zoom** under "Interface" in the launcher's settings. Switching the bottle to DXVK does not help.
+- **The lobby switches to the Legacy Engine** when you add a computer opponent. This seems to be how SU works, not a fault of this setup.
+- **Double-clicking the icon does nothing:** an old session of the bottle may be stuck. Close any game, then end the session with the command below (change the name if your bottle is called differently) and start again.
+
+  ```bash
+  WINEPREFIX="$HOME/Library/Application Support/CrossOver/Bottles/SettlersUnited" /Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin/wineserver -k
+  ```
+
 - **Two Settlers United icons in the Dock:** one belongs to CrossOver's helper app. It is harmless.
-- **"User Login Error: The update of the user data failed"** on start usually means that nobody is logged in. It also appears when the SU server cannot be reached; try again later.
+- **"User Login Error: The update of the user data failed"** on start usually means that nobody is logged in. It also appears when your login has expired (log in again) or the SU server cannot be reached (try again later).
 - The launcher crashed once in its network encryption (`nettle_chacha_poly1305_encrypt`). Cause unknown.
 - If `setup.sh` says that WebView2 is missing, delete the bottle in CrossOver and run the script again.
 - Starting the launcher from a background shell job can cause choppy sound, because zsh lowers the priority of such jobs.
