@@ -1,7 +1,7 @@
-# Settlers United on macOS (Settlers III)
+# Settlers United on macOS (Settlers III and IV)
 
-Play Settlers III through [Settlers United](https://settlers-united.com) (SU) on an Apple Silicon Mac, without a Windows VM.
-One script builds a [CrossOver](https://www.codeweavers.com/crossover) bottle from your own game and SU installers.
+Play Settlers III and IV through [Settlers United](https://settlers-united.com) (SU) on an Apple Silicon Mac, without a Windows VM.
+One script builds a [CrossOver](https://www.codeweavers.com/crossover) bottle from your own game and SU installers, and completes it when you run it again.
 
 **Unofficial.** This project is not affiliated with or endorsed by Settlers United, Ubisoft, GOG or CodeWeavers. Please do not report problems with this setup to the SU team as SU bugs.
 
@@ -25,24 +25,65 @@ Tested on an M2 Pro with macOS 27.3, CrossOver 26.3 and SU 0.9.273.
 | Multiplayer lobby, New Engine, alone | Starts (512); closed again after a few seconds |
 | Multiplayer with other people | **Not tested** |
 | SU's old network mode (VPN) | Does not work: the launcher says its VPN is not supported under Wine |
-| Settlers IV, other Settlers III editions | Not tested |
+| Settlers IV from Ubisoft, single player, with the HD patch | Works: menu, map, and back to the menu. 55 to 75 frames per second at 3440x1440, while a backup was running. The intro video stuttered (not looked at again since the last fixes). No long game yet |
+| Settlers IV without the HD patch | Started and menu seen with an earlier state of the fixes, **not tested** since |
+| Settlers IV, multiplayer | **Not tested** |
+| Settlers III from Ubisoft | Original game starts to the menu; the intro video has sound but no picture. Through SU **not tested** |
 
 ## Setup
 
 You need:
 
-- CrossOver (paid, has a trial)
-- the offline installer (Windows) for [The Settlers 3: Ultimate Collection](https://www.gog.com/game/the_settlers_3_ultimate_collection) from GOG: an `.exe` and a large `-1.bin`, kept in the same folder. The `patch_*.exe` is not needed.
+- CrossOver 26.3 (paid, has a trial)
 - `Settlers-United.exe` from <https://settlers-united.com>
 - a Discord account for the SU login
-- about 5 GB of disk space for the bottle with both engines
+- at least one game:
+  - **Settlers III from GOG:** the offline installer (Windows) for [The Settlers 3: Ultimate Collection](https://www.gog.com/game/the_settlers_3_ultimate_collection), an `.exe` and a large `-1.bin`, kept in the same folder. The `patch_*.exe` is not needed.
+  - **Settlers III or IV from Ubisoft** (History Edition): [UbisoftConnectInstaller.exe](https://static3.cdn.ubi.com/orbit/launcher_installer/UbisoftConnectInstaller.exe) and your Ubisoft account
+- disk space: about 5 GB for Settlers III from GOG with both engines, about 15 GB with both Ubisoft games and the HD patch as well
+
+Give `setup.sh` the installers you have, in any order:
 
 ```bash
 ./setup.sh ~/Downloads/setup_the_settlers_3_*.exe ~/Downloads/Settlers-United.exe
 ```
 
 This takes about 4 minutes, plus downloads. Leave the bottle alone until the script has finished.
-The bottle is called `SettlersUnited`; pass another name as the third argument if you like.
+The bottle is called `SettlersUnited`; add another name at the end if you like. GOG and Ubisoft games can share a bottle.
+
+### Run it again at any time
+
+`setup.sh` does what is missing and leaves the rest alone. Close all programs of the bottle first; it stops if one is open. Use this
+
+- to continue after an error or an interruption: the same command again
+- to add a game later: `./setup.sh ~/Downloads/UbisoftConnectInstaller.exe`
+- to repair the settings, for example after a CrossOver or SU update: `./setup.sh`
+- to get the fixes of a newer version of this project: `./setup.sh`
+
+If your bottle has another name, add it at the end. The script only touches bottles that it has made.
+
+### Games from Ubisoft
+
+1. Include `UbisoftConnectInstaller.exe`:
+
+   ```bash
+   ./setup.sh ~/Downloads/UbisoftConnectInstaller.exe ~/Downloads/Settlers-United.exe
+   ```
+
+2. Open **Ubisoft Connect** from the bottle in CrossOver and log in. It is slow, and pasting did not work: type your password.
+3. Install your games, **one after the other**. Clicking a second download while the first was running blocked both.
+4. Start each game once from Ubisoft Connect, then quit Ubisoft Connect completely (menu, **Exit**).
+5. For Settlers IV, run `setup.sh` again. It puts the fixes in place, and with `--s4-hd` also the HD patch (a download of 2.1 GB):
+
+   ```bash
+   ./setup.sh --s4-hd
+   ```
+
+6. Start the games through Settlers United. With both editions of Settlers III in the bottle, choose the one you want under **Settings > Game > Directory**.
+
+**After switching the HD patch off and on in SU,** close the game and run `./setup.sh` again: SU then puts its original file back, and units become invisible.
+
+### On another disk
 
 To put the bottle on another disk, set CrossOver's own variable and then link the bottle, so that CrossOver lists it:
 
@@ -73,7 +114,11 @@ Always start it with that icon, which runs `su-start.exe`. If an SU update reset
 - **Two Settlers United icons in the Dock:** one belongs to CrossOver's helper app. It is harmless.
 - **"User Login Error: The update of the user data failed"** on start usually means that nobody is logged in. It also appears when your login has expired (log in again) or the SU server cannot be reached (try again later).
 - The launcher crashed once in its network encryption (`nettle_chacha_poly1305_encrypt`). Cause unknown.
-- If `setup.sh` says that WebView2 is missing, delete the bottle in CrossOver and run the script again.
+- If `setup.sh` says that WebView2 is missing, run it again with the same files.
+- **The launcher crashes right after the start,** with "divide by zero" in its log: seen once. Start it again.
+- **The game does not start after SU has updated itself:** SU then restarts without `su-start.exe`. Close it and open it with its icon again.
+- **Settlers IV, "Missing support for Direct X 11_1":** a message of the HD patch. Confirm it, the game works with Direct3D 11.0.
+- **Settlers IV, slow:** the HD patch draws two optional effects, ambient occlusion and sharpening. How much they cost is not measured.
 - Starting the launcher from a background shell job can cause choppy sound, because zsh lowers the priority of such jobs.
 
 ## Access to your Mac files
@@ -88,7 +133,7 @@ To do this to a bottle that already exists, quit everything in it and run:
 ```
 
 **This is not a sandbox.** It prevents accidents and casual access. A Windows program that knows it runs under Wine can still reach every file your user can, through paths like `\\?\unix\etc\hosts`. Only run software you trust.
-Changing the bottle's settings or upgrading CrossOver may bring the links back; run `isolate.sh` again after that.
+Changing the bottle's settings, copying a bottle (`cxbottle --copy`) or upgrading CrossOver may bring the links back; run `isolate.sh` again after that.
 The message "wine: could not open working directory" is harmless.
 
 ## How it works
@@ -104,6 +149,17 @@ The message "wine: could not open working directory" is harmless.
 | Legacy Engine: zooming freezes the map | Zooming switched off in SU's settings (`Zoom`=0). A workaround, the cause is unknown |
 | The original `S3.EXE` wants 800x600 in 16-bit colour, which Mac displays lack | Wine virtual desktop for `S3.EXE` only |
 | The launcher crashes when resized, and the game does not start | `su-start.exe`, see below |
+
+Settlers IV needs more: seven changed DLLs, three small plugins and a repaired HD patch. `s4-fixes.sh` puts them in place, and [s4/README.md](s4/README.md) explains each one.
+
+### What should become unnecessary
+
+CrossOver 26.3 contains a version of DXMT (the graphics translation) from around v0.72. Newer DXMT versions already have several of our fixes, up to v0.81 from December 2026. Once CrossOver takes that over, we expect to drop:
+
+- three of the DXMT fixes for Settlers IV's HD patch: drawing with Direct2D, black layers, wrong blend values
+- perhaps the Windows 7 setting for `s3u.exe`, because DXMT no longer ends the program at `SetRotation`
+
+Still needed then, as far as we know: the fix for the black window after leaving a map, the one for the slow reactions, and `su-start.exe`. The [full list with versions](s4/README.md#what-newer-versions-should-make-unnecessary) also says how to check a new CrossOver.
 
 ### Why su-start.exe exists
 
@@ -127,13 +183,19 @@ x86_64-w64-mingw32-gcc -O2 -Wall -s -mwindows -o su-start.exe su-start.c -lpsapi
 tests/run.sh
 ```
 
-takes seconds and needs no CrossOver or game: it tests the table search, `isolate.sh` and `setup.sh` against a fake CrossOver in a temp folder.
+takes seconds and needs no CrossOver or game: it tests the table search, `isolate.sh`, `setup.sh` and `s4-fixes.sh` against a fake CrossOver in a temp folder, including interrupted and repeated runs.
 
 ```bash
 tests/integration.sh
 ```
 
-takes about a minute and needs CrossOver and mingw-w64. It runs `su-start.exe` with a fake launcher in a throwaway bottle, including the error dialogs, and opens a few windows. Run it after every CrossOver update. Neither test starts SU or the game.
+takes about a minute and needs CrossOver and mingw-w64. It runs `su-start.exe` with a fake launcher in a throwaway bottle, including the error dialogs, and opens a few windows. Run it after every CrossOver update.
+
+```bash
+tests/s4.sh
+```
+
+also takes about a minute. It installs the Settlers IV fixes in a throwaway bottle and checks with a small program that they draw correctly and without stalls. It then tries the same without our DLLs, to show what CrossOver can do alone. None of the tests starts SU or a game.
 
 ## Alternatives
 
@@ -145,6 +207,6 @@ Neither documents joining SU lobbies.
 
 ## License
 
-The files in this repository are under the [MIT License](LICENSE). It covers nothing else: Settlers United, Settlers III, CrossOver and the Microsoft runtimes keep their own terms, and their names belong to their owners.
+The files in this repository are under the [MIT License](LICENSE), **except the folder `s4`**: most of it is from Wine, DXMT and the [Linux project](https://github.com/Yakubbu/settlers-united-linux) and under the LGPL 2.1 or later, see [s4/README.md](s4/README.md#license). The licenses cover nothing else: Settlers United, the Settlers games, the HD patch, Ubisoft Connect, CrossOver and the Microsoft runtimes keep their own terms, and their names belong to their owners.
 
-This repository contains no files from SU or the game. Everyone supplies their own copies. Please never commit or share the game, the SU installer or a finished bottle, and that includes the `su-start.exe` inside a bottle: it carries the SU icon, which `setup.sh` copies from your own installation.
+This repository contains no files from SU, the games or the HD patch. Everyone supplies their own copies. Please never commit or share the game, the SU installer or a finished bottle, and that includes the `su-start.exe` inside a bottle: it carries the SU icon, which `setup.sh` copies from your own installation.
