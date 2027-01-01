@@ -1,0 +1,9 @@
+# Never commit the game, the Settlers United installer or a finished bottle.
+*.exe
+*.bin
+*.cxarchive
+
+# Our own starter, built from su-start.c.
+!/su-start.exe
+
+.DS_Store

@@ -1,0 +1,113 @@
+# Settlers United on macOS (Settlers III)
+
+Play Settlers III through [Settlers United](https://settlers-united.com) (SU) on an Apple Silicon Mac, without a Windows VM.
+One script builds a [CrossOver](https://www.codeweavers.com/crossover) bottle from your own game and SU installers.
+
+**Unofficial.** This project is not affiliated with or endorsed by Settlers United, Ubisoft, GOG or CodeWeavers. Please do not report problems with this setup to the SU team as SU bugs.
+
+## Read this first
+
+To get the game to start, `su-start.exe` changes 16 bytes in the memory of the running SU launcher. It adds a value that CrossOver's Windows emulation lacks, and changes no SU, game or CrossOver file ([details](#why-su-startexe-exists)).
+**The SU team has not approved this, and it could be mistaken for tampering.** Ask them before you use it for ranked or other online games. You use it at your own risk.
+
+## What works
+
+Tested on an M2 Pro with macOS 27.3, CrossOver 26.3 and SU 0.9.273.
+
+| | State |
+|---|---|
+| SU launcher, lobby, Discord login | Works |
+| Single player, New Engine (511) | Works, picture and sound are good |
+| Single player, Legacy Engine (454) | Works, with the display limits below |
+| Multiplayer | **Not tested**. Games could go out of sync between a Mac and real x86 PCs |
+| SU's old network mode (VPN) | Does not work: the launcher says its VPN is not supported under Wine |
+| Settlers IV, other Settlers III editions | Not tested |
+
+## Setup
+
+You need:
+
+- CrossOver (paid, has a trial)
+- the offline installer (Windows) for [The Settlers 3: Ultimate Collection](https://www.gog.com/game/the_settlers_3_ultimate_collection) from GOG: an `.exe` and a large `-1.bin`, kept in the same folder. The `patch_*.exe` is not needed.
+- `Settlers-United.exe` from <https://settlers-united.com>
+- a Discord account for the SU login
+- about 3 GB of disk space
+
+```bash
+./setup.sh ~/Downloads/setup_the_settlers_3_*.exe ~/Downloads/Settlers-United.exe
+```
+
+This takes about 4 minutes, plus downloads. Leave the bottle alone until the script has finished.
+The bottle is called `SettlersUnited`; pass another name as the third argument if you like.
+
+Then open **Settlers United** in CrossOver, log in with Discord and start Settlers III. The launcher downloads the game engine on first use.
+
+Always start it with that icon, which runs `su-start.exe`. If an SU update resets the icon, run `C:\su-start.exe` in the bottle instead.
+
+## Known problems
+
+- **The launcher window has a fixed size** (1100x730). Resizing it crashes WebView2 because of a [CrossOver Wine bug](https://github.com/frankea/winecx-gptk/pull/8). To change the size, edit `WIDTH` and `HEIGHT` in `su-start.c` and rebuild.
+- **Legacy Engine resolution:** on a MacBook display, do not pick the full 3024x1964. CrossOver works with 1512x982, so the window becomes larger than the screen.
+- **Legacy Engine scrolling:** moving the mouse to the bottom edge did not scroll the map. Cause unknown.
+- **Two Settlers United icons in the Dock:** one belongs to CrossOver's helper app. It is harmless.
+- **"User Login Error: The update of the user data failed"** on start usually means that nobody is logged in. It also appears when the SU server cannot be reached; try again later.
+- The launcher crashed once in its network encryption (`nettle_chacha_poly1305_encrypt`). Cause unknown.
+- If `setup.sh` says that WebView2 is missing, delete the bottle in CrossOver and run the script again.
+- Starting the launcher from a background shell job can cause choppy sound, because zsh lowers the priority of such jobs.
+
+## Access to your Mac files
+
+CrossOver normally links a bottle's Documents, Downloads, Music, Pictures, Videos and desktop to your real folders, and maps `Y:` to your home folder and `Z:` to the whole disk.
+`setup.sh` calls `isolate.sh`, which replaces the folder links with empty folders, points `Y:` at the bottle's own folder (CrossOver saves the menu icons there) and `Z:` at `CrossOver.app`. Without `Z:`, Wine crashes on start.
+
+To do this to a bottle that already exists, quit everything in it and run:
+
+```bash
+./isolate.sh <bottle name>
+```
+
+**This is not a sandbox.** It prevents accidents and casual access. A Windows program that knows it runs under Wine can still reach every file your user can, through paths like `\\?\unix\etc\hosts`. Only run software you trust.
+Changing the bottle's settings or upgrading CrossOver may bring the links back; run `isolate.sh` again after that.
+The message "wine: could not open working directory" is harmless.
+
+## How it works
+
+`setup.sh` installs both programs and works around these problems. All settings stay inside the bottle.
+
+| Problem | Fix |
+|---|---|
+| The launcher window stays grey: CrossOver starts WebView2 with `--use-gl=swiftshader`, which current versions reject ([background](https://github.com/MicrosoftEdge/WebView2Feedback/issues/5720)) | Registry policy with flags that select software rendering the current way |
+| New Engine: black picture with D3DMetal, lag with DXVK | DXMT as graphics translation |
+| New Engine quits on DXMT, which lacks `SetRotation` | Report Windows 7 to `s3u.exe` only, so that the engine skips the call |
+| New Engine: choppy, warbling sound | `WINEMSYNC=1`, `SDL_AUDIO_DRIVER=directsound`, `SDL_AUDIO_DEVICE_SAMPLE_FRAMES=2048` |
+| The original `S3.EXE` wants 800x600 in 16-bit colour, which Mac displays lack | Wine virtual desktop for `S3.EXE` only |
+| The launcher crashes when resized, and the game does not start | `su-start.exe`, see below |
+
+### Why su-start.exe exists
+
+`su-start.exe` starts the SU launcher and does three things:
+
+1. **Window:** it sets the window size before WebView2 starts, then locks it.
+2. **VPN:** it sets `SU_DISABLE_VPN=1`. The first Discord login got lost right after the launcher's VPN step, and worked with this setting.
+3. **Game start:** the launcher creates a pipe, `siedler-lobby`, through which the game talks to it. For that it calls `CreateWellKnownSid` with the value 65 (`WinUntrustedLabelSid`), which CrossOver 26.3 rejects with error 87. The game then says "Please restart Settlers United and try launching the game again." or exits. `su-start.exe` puts the missing value into the table in CrossOver's `kernelbase.dll`, only in the memory of the running launcher. It does nothing if CrossOver already supports the value or the table looks different.
+
+The proper place for the third fix is CrossOver or SU. Once either has it, this part can go.
+
+The source is `su-start.c`. To build it yourself, install mingw-w64 (`brew install mingw-w64`) and run:
+
+```bash
+x86_64-w64-mingw32-gcc -O2 -Wall -s -mwindows -o su-start.exe su-start.c -lpsapi
+```
+
+## Alternatives
+
+- [s4-native](https://github.com/rengare/s4-native): translates the GOG version of Settlers III to native code. macOS support is experimental.
+- [Wusel Engine](https://github.com/wusel-engine/wusel-engine): a new open-source engine with a macOS build and early Settlers III support.
+
+Neither documents joining SU lobbies.
+
+## License
+
+The files in this repository are under the [MIT License](LICENSE). It covers nothing else: Settlers United, Settlers III, CrossOver and the Microsoft runtimes keep their own terms, and their names belong to their owners.
+
+This repository contains no files from SU or the game. Everyone supplies their own copies. Please never commit or share the game, the SU installer or a finished bottle, and that includes the `su-start.exe` inside a bottle: it carries the SU icon, which `setup.sh` copies from your own installation.
