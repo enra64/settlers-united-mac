@@ -9,7 +9,7 @@ die() { echo "error: $*" >&2; exit 1; }
 
 app="${CROSSOVER_APP:-/Applications/CrossOver.app}"
 [ -d "$app/Contents/SharedSupport/CrossOver" ] || die "CrossOver not found (set CROSSOVER_APP if it is not in /Applications)"
-bottle_dir="$HOME/Library/Application Support/CrossOver/Bottles/$1"
+bottle_dir="${CX_BOTTLE_PATH:-$HOME/Library/Application Support/CrossOver/Bottles}/$1"
 [ -d "$bottle_dir/drive_c/users/crossover" ] || die "no such bottle: $1"
 
 # Only ever remove the links themselves. No -r and no trailing slash, so rm cannot

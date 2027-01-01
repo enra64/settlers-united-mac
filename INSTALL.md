@@ -64,7 +64,7 @@ It worked when the last line starts with **`==> Done.`** You can then close Term
 4. Choose Settlers III and start it. The first time, the launcher downloads the game engine.
 
 Choose the **New Engine** if you can: it gives the better picture.
-If you play against the computer in a multiplayer lobby, the launcher switches to the **Legacy Engine**. For that one, turn off **Zoom** under "Interface" in the launcher's settings, and set the resolution in the game to at most the size of your screen.
+If you play against the computer in a multiplayer lobby, the launcher switches to the **Legacy Engine**. You cannot zoom in that one, because zooming freezes the map. Set the resolution in the game to at most the size of your screen. If the map does not scroll at the bottom edge, use the Down arrow key.
 Do not worry that you cannot change the size of the launcher window. That is on purpose, because resizing would crash it.
 
 Once the game runs, you can delete the downloads to free up space. Keep the two GOG files if you might want to install again.

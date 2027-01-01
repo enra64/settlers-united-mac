@@ -2,15 +2,16 @@
 # Builds a CrossOver bottle with Settlers III (GOG) and Settlers United.
 # Usage: ./setup.sh <GOG setup_*.exe> <Settlers-United.exe> [bottle name]
 # Keep the GOG .bin file next to the GOG .exe.
+# Set CX_BOTTLE_PATH to put the bottle in another folder, for example on an external disk.
 set -euo pipefail
 
 die() { echo "error: $*" >&2; exit 1; }
-[ $# -ge 2 ] || { sed -n '2,4s/^# //p' "$0"; exit 2; }
+[ $# -ge 2 ] || { sed -n '2,5s/^# //p' "$0"; exit 2; }
 
 here=$(cd "$(dirname "$0")" && pwd)
 gog=$1 su=$2 bottle=${3:-SettlersUnited}
 cx="${CROSSOVER_APP:-/Applications/CrossOver.app}/Contents/SharedSupport/CrossOver/bin"
-bottle_dir="$HOME/Library/Application Support/CrossOver/Bottles/$bottle"
+bottle_dir="${CX_BOTTLE_PATH:-$HOME/Library/Application Support/CrossOver/Bottles}/$bottle"
 
 [ -f "$gog" ] || die "GOG installer not found: $gog"
 [ -f "$su" ] || die "Settlers United installer not found: $su"
@@ -86,6 +87,11 @@ WINEPREFIX="$bottle_dir" "$cx/wineserver" -w
   /v SDL_AUDIO_DRIVER /d directsound /f >/dev/null || die "could not select DirectSound"
 "$cx/wine" --bottle "$bottle" reg add 'HKCU\Software\Wine\AppDefaults\s3u.exe' \
   /v Version /d win7 /f >/dev/null || die "could not set the Windows version for s3u.exe"
+
+# Zooming freezes the map in the Legacy Engine, on Linux too. The cause is unknown, so switch
+# it off, like the Zoom box in the launcher's settings does.
+"$cx/wine" --bottle "$bottle" reg add 'HKCU\Software\Settlers United\S3\Game' \
+  /v Zoom /t REG_DWORD /d 0 /f >/dev/null || die "could not switch off zooming for the Legacy Engine"
 
 echo "==> Installing Settlers United (downloads Microsoft runtimes, takes a few minutes)"
 "$cx/wine" --bottle "$bottle" 'C:\su-setup\Settlers-United.exe' --silent --install

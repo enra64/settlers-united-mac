@@ -11,6 +11,7 @@ check() { local d=$1; shift; "$@" >/dev/null 2>&1; ok $? "$d"; }
 refuse() { local d=$1; shift; if "$@" >/dev/null 2>&1; then ok 1 "$d"; else ok 0 "$d"; fi; }
 
 # --- a fake CrossOver and home folder -------------------------------------------------
+unset CX_BOTTLE_PATH
 export HOME="$tmp/home" CROSSOVER_APP="$tmp/CrossOver.app" CALLS="$tmp/calls"
 bin="$CROSSOVER_APP/Contents/SharedSupport/CrossOver/bin"
 bottles="$HOME/Library/Application Support/CrossOver/Bottles"
@@ -89,8 +90,15 @@ for line in '"CX_GRAPHICS_BACKEND" = "dxmt"' '"WINEMSYNC" = "1"' '"SDL_AUDIO_DEV
 done
 check "setup: DirectSound is set" grep -qF 'SDL_AUDIO_DRIVER /d directsound' "$CALLS"
 check "setup: s3u.exe sees Windows 7" grep -qF 'AppDefaults\s3u.exe /v Version /d win7' "$CALLS"
+check "setup: zooming is off for the Legacy Engine" grep -qF 'S3\Game /v Zoom /t REG_DWORD /d 0' "$CALLS"
 check "setup: su-start.exe is installed" grep -qF 'su-start.exe --install' "$CALLS"
 check "setup: installers are removed" test ! -e "$b/drive_c/su-setup"
 check "setup: bottle is isolated" test -z "$(find "$b" -type l ! -path '*/dosdevices/[cyz]:')"
+
+# CX_BOTTLE_PATH is CrossOver's own variable for another bottle folder.
+std=$bottles; export bottles="$tmp/other disk"; mkdir "$bottles"
+CX_BOTTLE_PATH="$bottles" check "setup: uses CX_BOTTLE_PATH" "$repo/setup.sh" "$gog" "$su" moved
+check "setup: ...and isolates the bottle there" test "$(readlink "$bottles/moved/dosdevices/z:")" = "$CROSSOVER_APP"
+check "setup: ...and leaves the normal folder alone" test ! -e "$std/moved"
 
 [ "$fails" -eq 0 ] && echo "all tests passed" || { echo "$fails failed"; exit 1; }
