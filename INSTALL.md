@@ -3,7 +3,7 @@
 You do not need to know anything about scripts or programming. You download three things, drag them into a window and wait.
 Plan about 30 minutes, most of it downloads.
 
-**Before you start:** this is an unofficial fan project. To get the game to start, it changes a small piece of the running Settlers United launcher in memory. The Settlers United team has not approved this, so ask them before you use it for online games. Multiplayer is not tested yet.
+**Before you start:** this is an unofficial fan project. To get the game to start, it changes a small piece of the running Settlers United launcher in memory. The Settlers United team has not approved this, so ask them before you use it for online games. Playing with other people is not tested yet.
 
 ## 1. What you need
 
@@ -64,6 +64,7 @@ It worked when the last line starts with **`==> Done.`** You can then close Term
 4. Choose Settlers III and start it. The first time, the launcher downloads the game engine.
 
 Choose the **New Engine** if you can: it gives the better picture.
+If you play against the computer in a multiplayer lobby, the launcher switches to the **Legacy Engine**. For that one, turn off **Zoom** under "Interface" in the launcher's settings, and set the resolution in the game to at most the size of your screen.
 Do not worry that you cannot change the size of the launcher window. That is on purpose, because resizing would crash it.
 
 Once the game runs, you can delete the downloads to free up space. Keep the two GOG files if you might want to install again.
@@ -82,7 +83,8 @@ If the installation stops, the reason is at the bottom of the Terminal window, i
 | `Settlers III is not registered in the bottle` | The GOG download may be damaged. Download both GOG files again, delete the bottle and repeat step 4. |
 | `WebView2 is missing` | Delete the bottle and repeat step 4. |
 | `does not support this CrossOver version`, or a window that says so | Your CrossOver version is too new or too old. Use 26.3, or look for a newer version of this project. |
-| "User Login Error" in the launcher | Usually you are just not logged in yet. If logging in fails too, the Settlers United server may be down: try again later. |
+| Double-clicking **Settlers United** does nothing | Restart your Mac and try again. |
+| "User Login Error" in the launcher | Usually you are just not logged in yet, or your login has expired: log in again. If logging in fails too, the Settlers United server may be down: try again later. |
 
 More is listed under [Known problems](README.md#known-problems). If you ask someone for help, send them the last 20 lines or so from the Terminal window.
 

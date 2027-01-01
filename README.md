@@ -21,7 +21,9 @@ Tested on an M2 Pro with macOS 27.3, CrossOver 26.3 and SU 0.9.273.
 | SU launcher, lobby, Discord login | Works |
 | Single player, New Engine (511) | Works, picture and sound are good |
 | Single player, Legacy Engine (454) | Works, with the display limits below |
-| Multiplayer | **Not tested**. Games could go out of sync between a Mac and real x86 PCs |
+| Multiplayer lobby, Legacy Engine, against the computer | Starts; longest game so far under 3 minutes |
+| Multiplayer lobby, New Engine, alone | Starts (512); closed again after a few seconds |
+| Multiplayer with other people | **Not tested** |
 | SU's old network mode (VPN) | Does not work: the launcher says its VPN is not supported under Wine |
 | Settlers IV, other Settlers III editions | Not tested |
 
