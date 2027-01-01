@@ -69,6 +69,10 @@ in="$tmp/my files"; mkdir "$in"; gog="$in/setup_the_settlers_3_(1).exe"; su="$in
 touch "$gog" "$in/setup_the_settlers_3_(1)-1.bin" "$su"
 refuse "setup: refuses a missing GOG installer" "$repo/setup.sh" "$in/no.exe" "$su" a
 refuse "setup: refuses a missing SU installer" "$repo/setup.sh" "$gog" "$in/no.exe" a
+refuse "setup: refuses swapped files" "$repo/setup.sh" "$su" "$gog" a
+refuse "setup: refuses the .bin as game file" "$repo/setup.sh" "$in/setup_the_settlers_3_(1)-1.bin" "$su" a
+touch "$in/setup_alone.exe"
+refuse "setup: refuses a GOG installer without its .bin" "$repo/setup.sh" "$in/setup_alone.exe" "$su" a
 refuse "setup: refuses an existing bottle" "$repo/setup.sh" "$gog" "$su" iso
 check "setup: none of these created a bottle" test ! -e "$bottles/a"
 

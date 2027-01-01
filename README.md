@@ -5,6 +5,8 @@ One script builds a [CrossOver](https://www.codeweavers.com/crossover) bottle fr
 
 **Unofficial.** This project is not affiliated with or endorsed by Settlers United, Ubisoft, GOG or CodeWeavers. Please do not report problems with this setup to the SU team as SU bugs.
 
+**New to this?** Follow the [step-by-step installation for beginners](INSTALL.md). You do not need to know anything about scripts.
+
 ## Read this first
 
 To get the game to start, `su-start.exe` changes 16 bytes in the memory of the running SU launcher. It adds a value that CrossOver's Windows emulation lacks, and changes no SU, game or CrossOver file ([details](#why-su-startexe-exists)).
@@ -31,7 +33,7 @@ You need:
 - the offline installer (Windows) for [The Settlers 3: Ultimate Collection](https://www.gog.com/game/the_settlers_3_ultimate_collection) from GOG: an `.exe` and a large `-1.bin`, kept in the same folder. The `patch_*.exe` is not needed.
 - `Settlers-United.exe` from <https://settlers-united.com>
 - a Discord account for the SU login
-- about 3 GB of disk space
+- about 5 GB of disk space for the bottle with both engines
 
 ```bash
 ./setup.sh ~/Downloads/setup_the_settlers_3_*.exe ~/Downloads/Settlers-United.exe

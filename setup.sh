@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds a CrossOver bottle with Settlers III (GOG) and Settlers United.
 # Usage: ./setup.sh <GOG setup_*.exe> <Settlers-United.exe> [bottle name]
-# Keep GOG .bin files, if there are any, next to the GOG .exe.
+# Keep the GOG .bin file next to the GOG .exe.
 set -euo pipefail
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -14,6 +14,10 @@ bottle_dir="$HOME/Library/Application Support/CrossOver/Bottles/$bottle"
 
 [ -f "$gog" ] || die "GOG installer not found: $gog"
 [ -f "$su" ] || die "Settlers United installer not found: $su"
+case "${gog##*/}" in [Ss]ettlers-[Uu]nited*) die "the first file must be the GOG installer, not Settlers United";; *.exe) ;; *) die "the first file must be the GOG .exe: $gog";; esac
+case "${su##*/}" in setup_*|*.bin) die "the second file must be Settlers-United.exe, not the GOG installer";; *.exe) ;; *) die "the second file must be Settlers-United.exe: $su";; esac
+[ -f "${gog%.exe}-1.bin" ] \
+  || die "the GOG installer is incomplete: $(basename "${gog%.exe}")-1.bin must be in the same folder"
 for f in isolate.sh su-start.exe shortcuts.vbs; do
   [ -f "$here/$f" ] || die "$f is missing next to setup.sh"
 done
@@ -25,7 +29,7 @@ echo "==> Creating bottle $bottle"
   --description "Settlers III via Settlers United"
 
 # CrossOver links the bottle to the real home folders. Cut that before anything runs in it.
-"$here/isolate.sh" "$bottle"
+bash "$here/isolate.sh" "$bottle"
 
 # The installers run from inside the bottle: CrossOver did not accept a macOS path.
 stage="$bottle_dir/drive_c/su-setup"
@@ -107,5 +111,5 @@ ls "$bottle_dir"/windata/cxmenu/icons/hicolor/256x256/apps/*"Settlers United"*.p
   || echo "Note: CrossOver has no icon for Settlers United. It still starts." >&2
 
 # Starting programs in the bottle may have brought links back.
-"$here/isolate.sh" "$bottle"
+bash "$here/isolate.sh" "$bottle"
 echo "==> Done. Open Settlers United from the '$bottle' bottle in CrossOver and log in with Discord."
