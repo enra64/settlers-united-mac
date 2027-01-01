@@ -189,7 +189,7 @@ if [ -f "$upc" ] && [ ! -f "$s4" ]; then
   cat <<X
 Settlers from Ubisoft: open Ubisoft Connect from the '$bottle' bottle, log in, install your games
 one after the other, and start each one once. Then quit Ubisoft Connect.
-Settlers IV also needs its fixes then: run  setup.sh $hd $bottle  again.
+Settlers IV also needs its fixes then: run  ./setup.sh ${hd:+$hd }$bottle  again.
 X
 elif [ -n "$hd" ] && [ ! -f "$s4" ]; then
   echo "Note: the HD patch needs Settlers IV, which is not installed yet." >&2
