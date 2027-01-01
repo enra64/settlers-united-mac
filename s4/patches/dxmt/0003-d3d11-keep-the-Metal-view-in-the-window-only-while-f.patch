@@ -1,0 +1,201 @@
+From 0ca25defb19bd2b00ca3611cd76a224329c062c6 Mon Sep 17 00:00:00 2001
+From: enra64 <7622426+enra64@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 23:18:48 +0100
+Subject: [PATCH 3/5] d3d11: keep the Metal view in the window only while
+ frames arrive
+
+Settlers IV draws its menus with DirectDraw into the window that the HD patch also gives to its swapchain.
+---
+ src/d3d11/d3d11_swapchain.cpp | 84 +++++++++++++++++++++++++++--------
+ 1 file changed, 66 insertions(+), 18 deletions(-)
+
+diff --git a/src/d3d11/d3d11_swapchain.cpp b/src/d3d11/d3d11_swapchain.cpp
+index ae37bdb..6bbb6d4 100644
+--- a/src/d3d11/d3d11_swapchain.cpp
++++ b/src/d3d11/d3d11_swapchain.cpp
+@@ -15,6 +15,7 @@
+ #include "util_env.hpp"
+ #include "util_string.hpp"
+ #include "util_win32_compat.h"
++#include "thread.hpp"
+ #include "wsi_monitor.hpp"
+ #include "wsi_platform_win32.hpp"
+ #include "wsi_window.hpp"
+@@ -81,21 +82,13 @@ public:
+       monitor_(wsi::getWindowMonitor(hWnd)),
+       hud(WMT::DeveloperHUDProperties::instance()) {
+ 
+-    native_view_ = WMT::CreateMetalViewFromHWND((intptr_t)hWnd, pDevice->GetMTLDevice(), layer_weak_);
+-
+-    if (!native_view_) {
+-      ERR("Failed to create metal view, it seems like your Wine has no exported symbols needed by DXMT.");
+-      abort();
+-    }
++    // The Metal view is opaque and covers the whole window. Settlers IV draws its menus with DirectDraw into the same
++    // window and only presents here while a map is open, so the view exists only while frames arrive: see ShowView().
+ 
+     if constexpr (EnableMetalFX) {
+       scale_factor = std::max(Config::getInstance().getOption<float>("d3d11.metalSpatialUpscaleFactor", 2), 1.0f);
+     }
+ 
+-    presenter = Rc(new Presenter(pDevice->GetMTLDevice(), layer_weak_,
+-                                 pDevice->GetDXMTDevice().queue().cmd_library,
+-                                 scale_factor));
+-
+     frame_latency = kSwapchainLatency;
+     present_semaphore_ = CreateSemaphore(nullptr, frame_latency,
+                                          DXGI_MAX_SWAP_CHAIN_BUFFERS, nullptr);
+@@ -149,11 +142,21 @@ public:
+     ResizeBuffers(0, desc_.Width, desc_.Height, DXGI_FORMAT_UNKNOWN, desc_.Flags);
+     if (!fullscreen_desc_.Windowed)
+       EnterFullscreenMode(nullptr);
++
++    view_stop_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
++    view_watcher_ = dxmt::thread([this]() {
++      while (WaitForSingleObject(view_stop_, 250) == WAIT_TIMEOUT)
++        HideViewIfIdle();
++    });
+   };
+ 
+   ~MTLD3D11SwapChain() {
++    SetEvent(view_stop_);
++    view_watcher_.join();
++    CloseHandle(view_stop_);
+     device_context_->WaitUntilGPUIdle();
+-    WMT::ReleaseMetalView(native_view_);
++    if (native_view_)
++      WMT::ReleaseMetalView(native_view_);
+     native_view_ = {};
+     CloseHandle(present_semaphore_);
+   };
+@@ -426,7 +429,39 @@ public:
+     return S_OK;
+   };
+ 
++  // Called by the presenting thread, with view_mutex_ held.
++  void ShowView() {
++    last_present_ = GetTickCount64();
++    if (native_view_)
++      return;
++    device_context_->WaitUntilGPUIdle(); // nothing may still use the previous presenter
++    WMT::MetalLayer layer;
++    native_view_ = WMT::CreateMetalViewFromHWND((intptr_t)hWnd, device_->GetMTLDevice(), layer);
++    if (!native_view_) {
++      ERR("Failed to create metal view, it seems like your Wine has no exported symbols needed by DXMT.");
++      abort();
++    }
++    layer_ = layer;
++    presenter = Rc(new Presenter(device_->GetMTLDevice(), layer_,
++                                 device_->GetDXMTDevice().queue().cmd_library,
++                                 scale_factor));
++    ApplyLayerProps();
++    Logger::info("Metal view shown");
++  }
++
++  // Frames that are still on their way keep the layer and the presenter alive, only the view leaves the window.
++  void HideViewIfIdle() {
++    std::lock_guard<dxmt::mutex> lock(view_mutex_);
++    if (!native_view_ || GetTickCount64() - last_present_ < kViewIdleMs)
++      return;
++    WMT::ReleaseMetalView(native_view_);
++    native_view_ = {};
++    Logger::info("Metal view hidden");
++  }
++
+   void ApplyLayerProps() {
++    if (!presenter)
++      return; // ShowView() applies them
+     auto target_color_space =
+         ConvertColorSpace(desc_.Format == DXGI_FORMAT_R16G16B16A16_FLOAT
+                               ? DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709
+@@ -593,6 +628,9 @@ public:
+                                                : init_refresh_rate_),
+                  preferred_max_frame_rate ? 1.0 / preferred_max_frame_rate : 0);
+ 
++    std::unique_lock<dxmt::mutex> view_lock(view_mutex_);
++    ShowView();
++
+     std::unique_lock<d3d11_device_mutex> lock(device_->mutex);
+ 
+     device_context_->PrepareFlush();
+@@ -601,7 +639,7 @@ public:
+     chunk->signal_frame_latency_fence_ = cmd_queue.CurrentFrameSeq();
+     if constexpr (EnableMetalFX) {
+       chunk->emitcc([
+-        this, vsync_duration, backbuffer = backbuffer_->texture(),
++        this, vsync_duration, presenter = this->presenter, backbuffer = backbuffer_->texture(),
+         sync_state = SyncFrame(chunk->signal_frame_latency_fence_),
+         upscaled = upscaled_backbuffer_->texture(),
+         scaler = this->metalfx_scaler, state = presenter->synchronizeLayerProperties()
+@@ -619,7 +657,7 @@ public:
+       });
+     } else {
+       chunk->emitcc([
+-        this, vsync_duration, state = presenter->synchronizeLayerProperties(),
++        this, vsync_duration, presenter = this->presenter, state = presenter->synchronizeLayerProperties(),
+         sync_state = SyncFrame(chunk->signal_frame_latency_fence_),
+         backbuffer = backbuffer_->texture()
+       ](ArgumentEncodingContext &ctx) mutable {
+@@ -630,6 +668,7 @@ public:
+     }
+     device_context_->Commit();
+ 
++    view_lock.unlock();
+     lock.unlock(); // since PresentBoundary() will and should only stall current thread
+ 
+     cmd_queue.PresentBoundary();
+@@ -824,7 +863,7 @@ public:
+   HRESULT STDMETHODCALLTYPE
+   SetColorSpace1(DXGI_COLOR_SPACE_TYPE ColorSpace) override {
+     auto target_color_space = ConvertColorSpace(ColorSpace, LayerSupportEDR());
+-    if (presenter->changeLayerColorSpace(target_color_space))
++    if (presenter && presenter->changeLayerColorSpace(target_color_space))
+       device_context_->WaitUntilGPUIdle();
+     colorspace_ = ColorSpace;
+     return S_OK;
+@@ -835,13 +874,15 @@ public:
+                                            void *pMetaData) override {
+                                             return S_OK;
+     if (Type == DXGI_HDR_METADATA_TYPE_NONE) {
+-      presenter->changeHDRMetadata(nullptr);
++      if (presenter)
++        presenter->changeHDRMetadata(nullptr);
+       return S_OK;
+     }
+     if (Type == DXGI_HDR_METADATA_TYPE_HDR10) {
+       if (Size != sizeof(WMTHDRMetadata))
+         return E_INVALIDARG;
+-      presenter->changeHDRMetadata(reinterpret_cast<const WMTHDRMetadata *>(pMetaData));
++      if (presenter)
++        presenter->changeHDRMetadata(reinterpret_cast<const WMTHDRMetadata *>(pMetaData));
+       return S_OK;
+     }
+     return DXGI_ERROR_UNSUPPORTED;
+@@ -849,15 +890,22 @@ public:
+ 
+ private:
+   bool LayerSupportEDR() {
++    if (!layer_)
++      return false;
+     WMTEDRValue edr_value;
+-    MetalLayer_getEDRValue(layer_weak_, &edr_value);
++    MetalLayer_getEDRValue(layer_, &edr_value);
+     return edr_value.maximum_potential_edr_color_component_value > 1.0f;
+   };
+ 
+   Com<IDXGIFactory1> factory_;
+   IMTLDXGIDevice *layer_factory_weak_;
+   WMT::Object native_view_;
+-  WMT::MetalLayer layer_weak_;
++  WMT::Reference<WMT::MetalLayer> layer_;
++  dxmt::mutex view_mutex_;
++  dxmt::thread view_watcher_;
++  HANDLE view_stop_ = nullptr;
++  uint64_t last_present_ = 0;
++  static constexpr uint64_t kViewIdleMs = 1500;
+   ULONG presentation_count_;
+   DXGI_SWAP_CHAIN_DESC1 desc_;
+   DXGI_SWAP_CHAIN_FULLSCREEN_DESC fullscreen_desc_;
+-- 
+2.54.0 (Apple Git-157)
+

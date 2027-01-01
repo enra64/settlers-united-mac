@@ -1,0 +1,55 @@
+From 424e00a9e260417f78638fdbea452ced39937a86 Mon Sep 17 00:00:00 2001
+From: enra64 <7622426+enra64@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 23:59:10 +0100
+Subject: [PATCH 5/5] d3d11: tell the window when the Metal view is removed
+
+Wine on macOS shows the surface that was created last for a window. wined3d
+uses this to get a new one, so that its picture becomes visible again.
+---
+ src/d3d11/d3d11_swapchain.cpp | 14 +++++++++++---
+ 1 file changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/src/d3d11/d3d11_swapchain.cpp b/src/d3d11/d3d11_swapchain.cpp
+index 6bbb6d4..719ad08 100644
+--- a/src/d3d11/d3d11_swapchain.cpp
++++ b/src/d3d11/d3d11_swapchain.cpp
+@@ -155,9 +155,7 @@ public:
+     view_watcher_.join();
+     CloseHandle(view_stop_);
+     device_context_->WaitUntilGPUIdle();
+-    if (native_view_)
+-      WMT::ReleaseMetalView(native_view_);
+-    native_view_ = {};
++    RemoveView();
+     CloseHandle(present_semaphore_);
+   };
+ 
+@@ -435,6 +433,7 @@ public:
+     if (native_view_)
+       return;
+     device_context_->WaitUntilGPUIdle(); // nothing may still use the previous presenter
++    RemovePropW(hWnd, L"DXMTViewRemoved");
+     WMT::MetalLayer layer;
+     native_view_ = WMT::CreateMetalViewFromHWND((intptr_t)hWnd, device_->GetMTLDevice(), layer);
+     if (!native_view_) {
+@@ -454,8 +453,17 @@ public:
+     std::lock_guard<dxmt::mutex> lock(view_mutex_);
+     if (!native_view_ || GetTickCount64() - last_present_ < kViewIdleMs)
+       return;
++    RemoveView();
++  }
++
++  // Wine shows the surface that was created last for a window, so whoever drew there before stays hidden. Our patched
++  // wined3d looks for this property and gets itself a new surface.
++  void RemoveView() {
++    if (!native_view_)
++      return;
+     WMT::ReleaseMetalView(native_view_);
+     native_view_ = {};
++    SetPropW(hWnd, L"DXMTViewRemoved", (HANDLE)1);
+     Logger::info("Metal view hidden");
+   }
+ 
+-- 
+2.54.0 (Apple Git-157)
+
