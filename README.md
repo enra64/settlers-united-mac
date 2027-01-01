@@ -49,7 +49,7 @@ Always start it with that icon, which runs `su-start.exe`. If an SU update reset
 ## Known problems
 
 - **"This CrossOver version is not supported"** or another error from "Settlers United on macOS": CrossOver does not look the way `su-start.exe` expects, usually after an update. It then starts nothing, because Settlers III could not run. Use CrossOver 26.3, or look for a newer version of this project.
-- **The launcher window has a fixed size** (1100x730). Resizing it crashes WebView2 because of a [CrossOver Wine bug](https://github.com/frankea/winecx-gptk/pull/8). To change the size, edit `WIDTH` and `HEIGHT` in `su-start.c` and rebuild.
+- **The launcher window has a fixed size** (1920x1080, or smaller to fit your screen). Resizing it crashes WebView2 because of a [CrossOver Wine bug](https://github.com/frankea/winecx-gptk/pull/8). To change the size, edit `WIDTH` and `HEIGHT` in `su-start.c` and rebuild.
 - **Legacy Engine resolution:** on a MacBook display, do not pick the full 3024x1964. CrossOver works with 1512x982, so the window becomes larger than the screen.
 - **Legacy Engine scrolling:** moving the mouse to the bottom edge did not scroll the map. Cause unknown.
 - **Two Settlers United icons in the Dock:** one belongs to CrossOver's helper app. It is harmless.

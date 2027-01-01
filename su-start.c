@@ -10,9 +10,10 @@
 #include <wchar.h>
 #include "sidtable.h"
 
-/* Fixed launcher window size. The layout has room for all buttons down to 800x600. */
-#define WIDTH 1100
-#define HEIGHT 730
+/* Fixed launcher window size, reduced if the screen is smaller. The layout has room for all
+ * buttons down to 800x600. */
+#define WIDTH 1920
+#define HEIGHT 1080
 
 /* How long to wait for kernelbase.dll to load in the launcher. */
 #ifndef PATCH_TRIES
