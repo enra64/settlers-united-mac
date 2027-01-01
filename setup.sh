@@ -37,6 +37,11 @@ for part in "${gog%.exe}"-*.bin; do
 done
 cp "$su" "$stage/Settlers-United.exe"
 
+# Stop now rather than after the long installs if su-start.exe cannot work here.
+cp "$here/su-start.exe" "$here/shortcuts.vbs" "$stage/"
+"$cx/wine" --bottle "$bottle" 'C:\su-setup\su-start.exe' --check \
+  || die "su-start.exe does not support this CrossOver version (tested: 26.3); delete the bottle '$bottle' in CrossOver"
+
 echo "==> Installing Settlers III (GOG)"
 "$cx/wine" --bottle "$bottle" 'C:\su-setup\gog-setup.exe' \
   /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
@@ -89,7 +94,6 @@ compgen -G "$bottle_dir/drive_c/Program Files (x86)/Microsoft/EdgeWebView/Applic
 
 # CrossOver's own icon should start the launcher through su-start.exe (see su-start.c).
 # It copies itself to C:\ and takes the launcher's icon, which CrossOver then shows.
-cp "$here/su-start.exe" "$here/shortcuts.vbs" "$stage/"
 "$cx/wine" --bottle "$bottle" 'C:\su-setup\su-start.exe' --install || die "could not install su-start.exe"
 "$cx/wine" --bottle "$bottle" cscript 'C:\su-setup\shortcuts.vbs' >/dev/null \
   || die "could not point the Settlers United shortcuts at su-start.exe"

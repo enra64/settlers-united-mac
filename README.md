@@ -46,6 +46,7 @@ Always start it with that icon, which runs `su-start.exe`. If an SU update reset
 
 ## Known problems
 
+- **"This CrossOver version is not supported"** or another error from "Settlers United on macOS": CrossOver does not look the way `su-start.exe` expects, usually after an update. It then starts nothing, because Settlers III could not run. Use CrossOver 26.3, or look for a newer version of this project.
 - **The launcher window has a fixed size** (1100x730). Resizing it crashes WebView2 because of a [CrossOver Wine bug](https://github.com/frankea/winecx-gptk/pull/8). To change the size, edit `WIDTH` and `HEIGHT` in `su-start.c` and rebuild.
 - **Legacy Engine resolution:** on a MacBook display, do not pick the full 3024x1964. CrossOver works with 1512x982, so the window becomes larger than the screen.
 - **Legacy Engine scrolling:** moving the mouse to the bottom edge did not scroll the map. Cause unknown.
@@ -89,15 +90,29 @@ The message "wine: could not open working directory" is harmless.
 
 1. **Window:** it sets the window size before WebView2 starts, then locks it.
 2. **VPN:** it sets `SU_DISABLE_VPN=1`. The first Discord login got lost right after the launcher's VPN step, and worked with this setting.
-3. **Game start:** the launcher creates a pipe, `siedler-lobby`, through which the game talks to it. For that it calls `CreateWellKnownSid` with the value 65 (`WinUntrustedLabelSid`), which CrossOver 26.3 rejects with error 87. The game then says "Please restart Settlers United and try launching the game again." or exits. `su-start.exe` puts the missing value into the table in CrossOver's `kernelbase.dll`, only in the memory of the running launcher. It does nothing if CrossOver already supports the value or the table looks different.
+3. **Game start:** the launcher creates a pipe, `siedler-lobby`, through which the game talks to it. For that it calls `CreateWellKnownSid` with the value 65 (`WinUntrustedLabelSid`), which CrossOver 26.3 rejects with error 87. The game then says "Please restart Settlers United and try launching the game again." or exits. `su-start.exe` puts the missing value into the table in CrossOver's `kernelbase.dll`, only in the memory of the running launcher. If CrossOver already supports the value, it changes nothing. If the table looks different than expected, it shows an error and does not start the launcher. If the change fails afterwards, it closes the launcher and shows an error. `setup.sh` runs the same check (`su-start.exe --check`) before the long installs.
 
 The proper place for the third fix is CrossOver or SU. Once either has it, this part can go.
 
-The source is `su-start.c`. To build it yourself, install mingw-w64 (`brew install mingw-w64`) and run:
+The source is `su-start.c` and `sidtable.h`. To build it yourself, install mingw-w64 (`brew install mingw-w64`) and run:
 
 ```bash
 x86_64-w64-mingw32-gcc -O2 -Wall -s -mwindows -o su-start.exe su-start.c -lpsapi
 ```
+
+## Tests
+
+```bash
+tests/run.sh
+```
+
+takes seconds and needs no CrossOver or game: it tests the table search, `isolate.sh` and `setup.sh` against a fake CrossOver in a temp folder.
+
+```bash
+tests/integration.sh
+```
+
+takes about a minute and needs CrossOver and mingw-w64. It runs `su-start.exe` with a fake launcher in a throwaway bottle, including the error dialogs, and opens a few windows. Run it after every CrossOver update. Neither test starts SU or the game.
 
 ## Alternatives
 
