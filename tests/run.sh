@@ -125,6 +125,16 @@ check "setup: installers are removed" test ! -e "$b/drive_c/su-setup"
 check "setup: bottle is isolated" test -z "$(find "$b" -type l ! -path '*/dosdevices/[cyz]:')"
 
 
+# again, with games from Ubisoft Connect, whose shortcuts have no icon
+ubidir="$b/drive_c/Program Files (x86)/Ubisoft/Ubisoft Game Launcher"; mkdir -p "$ubidir/data"; touch "$ubidir/data/s3.ico"
+url="$b/drive_c/users/crossover/Desktop/The Settlers 3.url"; other="$b/drive_c/users/crossover/Desktop/other.url"
+printf '[InternetShortcut]\r\nURL=uplay://launch/11784/0\r\n' > "$url"; printf '[InternetShortcut]\r\nURL=https://example.org/\r\n' > "$other"
+echo 'HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Uplay Install 11784|DisplayIcon|C:/Program Files (x86)/Ubisoft/Ubisoft Game Launcher/data/s3.ico' >> "$b/reg"; sort -o "$b/reg" "$b/reg"
+: > "$CALLS"; check "icons: runs through" "$repo/setup.sh" good
+check "icons: shortcut names the icon" grep -qF 'IconFile=C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\data\s3.ico' "$url"
+check "icons: CrossOver is told" grep -qF 'winemenubuilder.exe -u C:\users\crossover\Desktop\The Settlers 3.url' "$CALLS"
+refuse "icons: other shortcuts stay as they are" grep -q IconFile "$other"
+
 # again in the same bottle
 before=$(state "$b"); : > "$CALLS"
 check "again: runs through with the same files" "$repo/setup.sh" "$su" "$gog" good

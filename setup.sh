@@ -170,6 +170,20 @@ wine cscript 'C:\su-setup\shortcuts.vbs' >/dev/null \
 
 rm -r "$stage"
 
+# The shortcuts Ubisoft Connect makes for its games name no icon, so CrossOver shows none. Add
+# the one Ubisoft Connect registered. Without -w, because winemenubuilder then never ends.
+while IFS= read -r -d '' link; do
+  id=$(sed -n 's|^URL=uplay://launch/\([0-9]*\)/.*|\1|p' "$link")
+  [ -n "$id" ] && ! grep -q '^IconFile=.' "$link" || continue
+  icon=$(wine reg query "HKLM\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Uplay Install $id" \
+    /v DisplayIcon 2>/dev/null </dev/null | tr -d '\r' | sed -n 's/.*REG_SZ *[Cc]:[\\/]//p' | tr '\\' /) || true
+  [ -n "$icon" ] && [ -f "$c/$icon" ] || { echo "Note: no icon found for $(basename "$link" .url). It still starts." >&2; continue; }
+  printf 'IconFile=C:\\%s\r\nIconIndex=0\r\n' "${icon//\//\\}" >> "$link"
+  win="C:${link#"$c"}"
+  wine winemenubuilder.exe -u "${win//\//\\}" >/dev/null 2>&1 </dev/null \
+    || echo "Note: CrossOver did not take the icon for $(basename "$link" .url). It still starts." >&2
+done < <(find "$c/users/crossover/Desktop" "$c/users/crossover/AppData/Roaming/Microsoft/Windows/Start Menu" -type f -name '*.url' -print0 2>/dev/null)
+
 # Update CrossOver's menu. cxmenu reports an error even when all icons are there, so check
 # for the icon itself.
 "$cx/cxmenu" --bottle "$bottle" --sync >/dev/null 2>&1 || true
