@@ -23,7 +23,7 @@ Tested on an M2 Pro with macOS 27.3, CrossOver 26.3 and SU 0.9.273.
 | SU launcher, lobby, Discord login | Works |
 | Single player, New Engine (511) | Works, picture and sound are good |
 | Single player, Legacy Engine (454) | Works, with the display limits below |
-| Settlers III from Ubisoft, single player, Legacy Engine | Starts and reaches the map (SU 0.9.276). The New Engine is **not tested** with the Ubisoft version |
+| Settlers III from Ubisoft, single player | Works with the New Engine (514), picture and sound are good. The Legacy Engine (454) starts and reaches the map. Both with SU 0.9.276 |
 | Multiplayer lobby, Legacy Engine, against the computer | Starts; longest game so far under 3 minutes |
 | Multiplayer lobby, New Engine, alone | Starts (512); closed again after a few seconds |
 | Multiplayer with other people | **Not tested** |
