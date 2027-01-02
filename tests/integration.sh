@@ -54,6 +54,11 @@ echo wrong > "$c/wrong.lnk"; touch "$c/update.txt"; rm "$c/result.txt"
 run update 'C:\su-start.exe'; ok $? "SU update: no error"
 test "$(grep -c 'sid65=1 last=0 resizable=0' "$c/result.txt")" = 1 && test "$(wc -l < "$c/result.txt")" -eq 1; ok $? "SU update: only a patched launcher is left running"
 cmp -s "$c/su-start.lnk" "$desktop" && cmp -s "$c/su-start.lnk" "$menu"; ok $? "SU update: shortcuts are restored"
+# Reopened while the first su-start.exe still waits for an updater: the second one must take over.
+rm "$c/result.txt"; run first 'C:\su-start.exe' & d=$!
+for _ in $(seq 150); do [ -s "$c/result.txt" ] && break; sleep 0.1; done
+sleep 1; touch "$c/update.txt"; run second 'C:\su-start.exe'; wait $d
+test "$(grep -c 'sid65=1' "$c/result.txt")" = 2 && test "$(wc -l < "$c/result.txt")" -eq 2; ok $? "SU update right after reopening: only a patched launcher is left running"
 rm "$c/su-start.lnk"; touch "$c/update.txt"
 run dialog 'C:\dialog.exe' & d=$!; run update2 'C:\su-start.exe'; wait $d
 grep -qF "run setup.sh again" "$tmp/dialog"; ok $? "SU update: a dialog says if the shortcuts cannot be restored"
