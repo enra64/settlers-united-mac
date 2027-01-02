@@ -1,0 +1,45 @@
+From a955627b3dc49f46fffc3011ef99cc1326aec96b Mon Sep 17 00:00:00 2001
+From: enra64 <7622426+enra64@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 23:44:26 +0100
+Subject: [PATCH 4/5] d3d11: start render targets transparent, report blend
+ factors correctly
+
+Both as in upstream main. The HD patch of The Settlers IV draws a layer it
+never clears over the whole picture, which was opaque black before.
+---
+ src/d3d11/d3d11_state_object.cpp       | 4 ++--
+ src/dxmt/dxmt_resource_initializer.cpp | 3 ++-
+ 2 files changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/src/d3d11/d3d11_state_object.cpp b/src/d3d11/d3d11_state_object.cpp
+index 6a1ad50..24dc5c8 100644
+--- a/src/d3d11/d3d11_state_object.cpp
++++ b/src/d3d11/d3d11_state_object.cpp
+@@ -286,8 +286,8 @@ public:
+       pDesc->RenderTarget[i].BlendOp = renderTarget.BlendOp;
+       pDesc->RenderTarget[i].BlendOpAlpha = renderTarget.BlendOpAlpha;
+       pDesc->RenderTarget[i].SrcBlend = renderTarget.SrcBlend;
+-      pDesc->RenderTarget[i].DestBlend = renderTarget.SrcBlendAlpha;
+-      pDesc->RenderTarget[i].SrcBlendAlpha = renderTarget.DestBlend;
++      pDesc->RenderTarget[i].DestBlend = renderTarget.DestBlend;
++      pDesc->RenderTarget[i].SrcBlendAlpha = renderTarget.SrcBlendAlpha;
+       pDesc->RenderTarget[i].DestBlendAlpha = renderTarget.DestBlendAlpha;
+     }
+   }
+diff --git a/src/dxmt/dxmt_resource_initializer.cpp b/src/dxmt/dxmt_resource_initializer.cpp
+index 8229fe9..21566fb 100644
+--- a/src/dxmt/dxmt_resource_initializer.cpp
++++ b/src/dxmt/dxmt_resource_initializer.cpp
+@@ -103,7 +103,8 @@ ResourceInitializer::initWithDefault(const Texture *texture, TextureAllocation *
+       info->render_target_height = texture->height();
+       info->colors[0].texture = allocation->texture();
+       info->colors[0].load_action = WMTLoadActionClear;
+-      info->colors[0].clear_color = {0, 0, 0, 1.0};
++      // all zero like the memory Windows hands out; programs rely on new targets being transparent
++      info->colors[0].clear_color = {0, 0, 0, 0};
+       info->colors[0].store_action = WMTStoreActionStore;
+     }
+     // NOTE: otherwise the initial data is undefined
+-- 
+2.54.0 (Apple Git-157)
+

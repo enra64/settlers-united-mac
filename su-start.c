@@ -1,10 +1,12 @@
 /* Starts the Settlers United launcher, fits its window to the screen before WebView2
  * exists, then locks the size. Resizing it later crashes WebView2 in CrossOver 26.3.
+ * Keeps running until the launcher ends, to start it again properly after an SU update.
  * Shows an error and starts nothing if CrossOver does not look as expected.
  * "--check" only tests that, without a dialog. "--install" is used by setup.sh.
  * Build: x86_64-w64-mingw32-gcc -O2 -Wall -s -mwindows -o su-start.exe su-start.c -lpsapi */
 #include <windows.h>
 #include <psapi.h>
+#include <tlhelp32.h>
 #include <stdio.h>
 #include <string.h>
 #include <wchar.h>
@@ -78,19 +80,18 @@ static int install(void){WCHAR self[MAX_PATH];HMODULE m;GetModuleFileNameW(NULL,
 static DWORD pid; static HWND win;
 static BOOL CALLBACK find(HWND h, LPARAM l){DWORD p;(void)l;GetWindowThreadProcessId(h,&p);
  if(p==pid&&IsWindowVisible(h)&&(GetWindowLongW(h,GWL_STYLE)&WS_THICKFRAME)){win=h;return FALSE;}return TRUE;}
-int main(int argc,char**argv){
- STARTUPINFOW si={sizeof si};PROCESS_INFORMATION pi;RECT r,a;LONG s;int i;size_t at;const WCHAR *problem;
+
+/* Starts the launcher, patches it, sets and locks its window size. Returns an exit code.
+ * *proc is the running launcher, or NULL if it was not started. */
+static int launch(size_t at,HANDLE *proc){
+ STARTUPINFOW si={sizeof si};PROCESS_INFORMATION pi;RECT r,a;LONG s;int i;const WCHAR *problem;
  WCHAR cmd[]=L"\"C:\\Program Files\\Settlers United\\Settlers United.exe\"";
- if(argc>1&&!strcmp(argv[1],"--install"))return install();
- problem=check_label(&at);
- if(argc>1&&!strcmp(argv[1],"--check")){if(problem)printf("%ls\n",problem);return problem!=NULL;}
- if(problem)return fatal(problem);
- SetEnvironmentVariableW(L"SU_DISABLE_VPN",L"1");
+ *proc=NULL;win=NULL;
  if(!CreateProcessW(NULL,cmd,NULL,NULL,FALSE,0,NULL,L"C:\\Program Files\\Settlers United",&si,&pi)){printf("start failed %lu\n",GetLastError());
   return fatal(L"C:\\Program Files\\Settlers United\\Settlers United.exe could not be started. Is it installed?");}
  if(at&&(problem=patch_label(pi.hProcess,at))){TerminateProcess(pi.hProcess,1);return fatal(problem);}
  fflush(stdout);
- pid=pi.dwProcessId;
+ *proc=pi.hProcess;pid=pi.dwProcessId;
  for(i=0;i<1500&&!win&&WaitForSingleObject(pi.hProcess,0)==WAIT_TIMEOUT;i++){EnumWindows(find,0);if(!win)Sleep(20);}
  if(!win&&WaitForSingleObject(pi.hProcess,0)==WAIT_OBJECT_0){printf("the launcher ended by itself\n");return 0;}
  if(!win){complain(L"The launcher's window did not appear within 30 seconds, so its size could not be locked.",
@@ -100,5 +101,48 @@ int main(int argc,char**argv){
  s=GetWindowLongW(win,GWL_STYLE);SetWindowLongW(win,GWL_STYLE,s&~(WS_THICKFRAME|WS_MAXIMIZEBOX));
  {int w=min(WIDTH,a.right-a.left-40),h=min(HEIGHT,a.bottom-a.top-40);
   printf("setpos %d\n",SetWindowPos(win,NULL,a.left+(a.right-a.left-w)/2,a.top+(a.bottom-a.top-h)/2,w,h,SWP_NOZORDER|SWP_FRAMECHANGED|SWP_NOACTIVATE));}
- Sleep(15000);GetWindowRect(win,&r);printf("style %08lx -> %08lx, rect now %ldx%ld\n",s,GetWindowLongW(win,GWL_STYLE),r.right-r.left,r.bottom-r.top);
- return 0;}
+ fflush(stdout);return 0;}
+
+/* An SU update ends the launcher, runs updates\Settlers-United-Setup-<version>.exe, points the
+ * shortcuts at the launcher again and starts it without us, so that no game can start. */
+#define UPDATER L"Settlers-United-Setup"
+static DWORD running(const WCHAR *name,BOOL prefix){DWORD id=0;PROCESSENTRY32W e;HANDLE h=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
+ e.dwSize=sizeof e;
+ if(h!=INVALID_HANDLE_VALUE){BOOL more=Process32FirstW(h,&e);
+  while(more&&!id){if(prefix?!_wcsnicmp(e.szExeFile,name,wcslen(name)):!lstrcmpiW(e.szExeFile,name))id=e.th32ProcessID;more=Process32NextW(h,&e);}
+  CloseHandle(h);}
+ return id;}
+
+/* Waits for the launcher to end. Returns TRUE if that was an update, with the launcher that it
+ * started closed again. Only an updater that was seen counts: you may have just closed and
+ * reopened the launcher yourself. */
+static BOOL updated(HANDLE proc){int t;DWORD id;HANDLE p;BOOL seen=FALSE;
+ WaitForSingleObject(proc,INFINITE);
+ for(t=0;t<50&&!seen;t++){seen=running(UPDATER,TRUE)!=0;if(!seen)Sleep(100);}
+ if(!seen)return FALSE;
+ printf("SU updates itself\n");fflush(stdout);
+ while(running(UPDATER,TRUE))Sleep(100);
+ for(t=0;t<100&&!(id=running(L"Settlers United.exe",FALSE));t++)Sleep(100);
+ if(id&&(p=OpenProcess(PROCESS_TERMINATE|SYNCHRONIZE,FALSE,id))){
+  TerminateProcess(p,0);WaitForSingleObject(p,10000);CloseHandle(p);printf("closed the launcher the update started\n");}
+ return TRUE;}
+
+/* shortcuts.vbs keeps a copy of the right shortcut in C:\su-start.lnk. */
+static BOOL restore_shortcuts(void){
+ return CopyFileW(L"C:\\su-start.lnk",L"C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Settlers United.lnk",FALSE)
+  &CopyFileW(L"C:\\su-start.lnk",L"C:\\users\\Public\\Desktop\\Settlers United.lnk",FALSE);}
+
+int main(int argc,char**argv){size_t at;const WCHAR *problem;HANDLE proc;int rc;BOOL watch;
+ if(argc>1&&!strcmp(argv[1],"--install"))return install();
+ problem=check_label(&at);
+ if(argc>1&&!strcmp(argv[1],"--check")){if(problem)printf("%ls\n",problem);return problem!=NULL;}
+ if(problem)return fatal(problem);
+ SetEnvironmentVariableW(L"SU_DISABLE_VPN",L"1");
+ /* Only the first of us looks after updates. The launcher itself also runs only once. */
+ watch=CreateMutexW(NULL,FALSE,L"su-start-watch")&&GetLastError()!=ERROR_ALREADY_EXISTS;
+ for(;;){
+  rc=launch(at,&proc);
+  if(!proc||!watch||!updated(proc))return rc;
+  CloseHandle(proc);
+  if(!restore_shortcuts())complain(L"Settlers United has updated itself and replaced its icons, and they could not be restored.",
+   L"Settlers United starts now. Before the next start, run setup.sh again with the name of your bottle.",MB_ICONWARNING);}}
