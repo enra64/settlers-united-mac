@@ -95,7 +95,7 @@ ln -s "$CX_BOTTLE_PATH/SettlersUnited" "$HOME/Library/Application Support/CrossO
 
 Then open **Settlers United** in CrossOver, log in with Discord and start Settlers III. The launcher downloads the game engine on first use.
 
-Always start it with that icon, which runs `su-start.exe`. If an SU update resets the icon, run `C:\su-start.exe` in the bottle instead.
+Always start it with that icon, which runs `su-start.exe`. When SU updates itself, `su-start.exe` closes the launcher that the update starts and opens it again properly, so its window appears twice.
 
 ## Known problems
 
@@ -116,7 +116,7 @@ Always start it with that icon, which runs `su-start.exe`. If an SU update reset
 - The launcher crashed once in its network encryption (`nettle_chacha_poly1305_encrypt`). Cause unknown.
 - If `setup.sh` says that WebView2 is missing, run it again with the same files.
 - **The launcher crashes right after the start,** with "divide by zero" in its log: seen once. Start it again.
-- **The game does not start after SU has updated itself:** SU then restarts without `su-start.exe`. Close it and open it with its icon again.
+- **"A timeout occurred", or `s3u.exe` crashes on every start:** the launcher runs without `su-start.exe`. In bottles made before January 2027, an SU update caused this by replacing the icons. Close SU, run `setup.sh` again with the name of your bottle, and start SU with its icon.
 - **Settlers IV, "Missing support for Direct X 11_1":** a message of the HD patch. Confirm it, the game works with Direct3D 11.0.
 - **Settlers IV, slow:** the HD patch draws two optional effects, ambient occlusion and sharpening. How much they cost is not measured.
 - Starting the launcher from a background shell job can cause choppy sound, because zsh lowers the priority of such jobs.
@@ -163,11 +163,12 @@ Still needed then, as far as we know: the fix for the black window after leaving
 
 ### Why su-start.exe exists
 
-`su-start.exe` starts the SU launcher and does three things:
+`su-start.exe` starts the SU launcher and does four things:
 
 1. **Window:** it sets the window size before WebView2 starts, then locks it.
 2. **VPN:** it sets `SU_DISABLE_VPN=1`. The first Discord login got lost right after the launcher's VPN step, and worked with this setting.
 3. **Game start:** the launcher creates a pipe, `siedler-lobby`, through which the game talks to it. For that it calls `CreateWellKnownSid` with the value 65 (`WinUntrustedLabelSid`), which CrossOver 26.3 rejects with error 87. The game then says "Please restart Settlers United and try launching the game again." or exits. `su-start.exe` puts the missing value into the table in CrossOver's `kernelbase.dll`, only in the memory of the running launcher. If CrossOver already supports the value, it changes nothing. If the table looks different than expected, it shows an error and does not start the launcher. If the change fails afterwards, it closes the launcher and shows an error. `setup.sh` runs the same check (`su-start.exe --check`) before the long installs.
+4. **Updates:** an SU update restarts the launcher without `su-start.exe` and points the icons at the launcher itself. So `su-start.exe` keeps running until the launcher ends. After an update it restores the icons from `C:\su-start.lnk` and starts the launcher again.
 
 The proper place for the third fix is CrossOver or SU. Once either has it, this part can go.
 

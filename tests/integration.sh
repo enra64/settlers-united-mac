@@ -45,4 +45,17 @@ sleep 6; test ! -e "$c/result.txt"; ok $? "after an error no launcher is left ru
 run start 'C:\su-start.exe'; ok $? "normal start: no error"
 grep -q 'sid65=1 last=0 resizable=0 moved=1 vpn_off=1' "$c/result.txt"; ok $? "normal start: launcher is patched, sized and locked"
 
-[ "$fails" -eq 0 ] && echo "all tests passed" || { echo "$fails failed"; tail -n 20 "$tmp"/{check,check2,dialog,start} "$c/result.txt"; exit 1; }
+# An SU update: ends the launcher, resets the shortcuts, starts the launcher without us.
+desktop="$c/users/Public/Desktop/Settlers United.lnk"; menu="$c/ProgramData/Microsoft/Windows/Start Menu/Programs/Settlers United.lnk"
+mkdir -p "$c/Program Files/Settlers United/updates"; cp "$c/fake.exe" "$c/Program Files/Settlers United/updates/Settlers-United-Setup-1.exe"
+cp "$repo/shortcuts.vbs" "$c/"; run links cscript 'C:\shortcuts.vbs'
+grep -qa 'su-start.exe' "$desktop" && grep -qa 'su-start.exe' "$menu"; ok $? "shortcuts point at su-start.exe"
+echo wrong > "$c/wrong.lnk"; touch "$c/update.txt"; rm "$c/result.txt"
+run update 'C:\su-start.exe'; ok $? "SU update: no error"
+test "$(grep -c 'sid65=1 last=0 resizable=0' "$c/result.txt")" = 1 && test "$(wc -l < "$c/result.txt")" -eq 1; ok $? "SU update: only a patched launcher is left running"
+cmp -s "$c/su-start.lnk" "$desktop" && cmp -s "$c/su-start.lnk" "$menu"; ok $? "SU update: shortcuts are restored"
+rm "$c/su-start.lnk"; touch "$c/update.txt"
+run dialog 'C:\dialog.exe' & d=$!; run update2 'C:\su-start.exe'; wait $d
+grep -qF "run setup.sh again" "$tmp/dialog"; ok $? "SU update: a dialog says if the shortcuts cannot be restored"
+
+[ "$fails" -eq 0 ] && echo "all tests passed" || { echo "$fails failed"; tail -n 20 "$tmp"/{check,check2,dialog,start,update} "$c/result.txt"; exit 1; }
