@@ -3,6 +3,8 @@
 Play Settlers III and IV through [Settlers United](https://settlers-united.com) (SU) on an Apple Silicon Mac, without a Windows VM.
 One script builds a [CrossOver](https://www.codeweavers.com/crossover) bottle from your own game and SU installers, and completes it when you run it again.
 
+**On Linux?** Use [settlers-united-linux](https://github.com/Yakubbu/settlers-united-linux) by Yakubbu. Most of the Settlers IV fixes here come from that project.
+
 **Unofficial.** This project is not affiliated with or endorsed by Settlers United, Ubisoft, GOG or CodeWeavers. Please do not report problems with this setup to the SU team as SU bugs.
 
 **New to this?** Follow the [step-by-step installation for beginners](INSTALL.md). You do not need to know anything about scripts.
@@ -21,6 +23,7 @@ Tested on an M2 Pro with macOS 27.3, CrossOver 26.3 and SU 0.9.273.
 | SU launcher, lobby, Discord login | Works |
 | Single player, New Engine (511) | Works, picture and sound are good |
 | Single player, Legacy Engine (454) | Works, with the display limits below |
+| Settlers III from Ubisoft, single player, Legacy Engine | Starts and reaches the map (SU 0.9.276). The New Engine is **not tested** with the Ubisoft version |
 | Multiplayer lobby, Legacy Engine, against the computer | Starts; longest game so far under 3 minutes |
 | Multiplayer lobby, New Engine, alone | Starts (512); closed again after a few seconds |
 | Multiplayer with other people | **Not tested** |
